@@ -1,0 +1,20 @@
+6. Zakładając, że odpytujemy bazę danych bezpośrednio - zoptymalizować zapytania można w sposób następujący:
+
+1. Można w metodach dostępowych odczytujących dane zastosować zwracany typ jako IQueryable<T> zamiast IEnumerable<T>. Program wówczas odkłada wykonywanie zapytań do bazy danych, kumulując je i do momentu potrzeby / krystalizacji danych nie wykonuje. Przykładem, gdy taka krystalizacja ma wystąpić jest potrzeba wyświetlenia na ekranie i/lub odczytanie wartości z kolekcji, albo użycie np metody ToList(). Wtedy wykonają się wszystkie zaległe zapytania do bazy danych w jednym momencie.
+
+2. Metody dostępowe do bazy danych można przerobić na asynchroniczne. Wówczas trzeba użyć słowa kluczowego "async" przed nazwą metody, a w jej treści zastosować "await" w obszarze, który może być czasochłonny. Spowoduje to, że program nie będzie "mroził" systemu na czas wykonania tej operacji, a system będzie oczekiwał na jej wykonanie. Dobrym miejscem na użycie async/await jest np kontroler w aplikacji webowej, gdy potrzebujemy wygenerować model widokowy i wtedy można połączyć funkcjonalność z punktu 1.
+
+3. Ładowanie zachłanne z użyciem "Include" - zamiast wywoływania oddzielnych zapytań o pracowników/zespoły/urlopy itp - można "złączyć" wyniki analogicznie do komend JOIN w SQL.
+
+4. Projekcja przy użyciu Select - to "wyciąganie" z bazy danych tylko potrzebnych danych, zamiast całych encji.  Przy dużej ilości danych znacznie zmniejszy to ilość przekazywanych danych. Można wtedy stworzyć typ anonimowy na potrzeby zapytania. Zastosowałem to w projekcie w jednym miejscu, gdzie pobieram pracowników z użytymi urlopami i zrzucam je do słownika:
+Employees.Select(e => new 
+{
+    Employee = e,
+    UsedDays = e.Vacations
+    .Where(v => v.DateSince < DateTime.Now && v.DateUntil < DateTime.Now)
+    .Where(v => v.DateSince.Year == DateTime.Now.Year && v.DateUntil.Year == DateTime.Now.Year)
+    .Sum(v => (v.DateUntil - v.DateSince).Days + 1)
+})
+.ToDictionary(
+e => e.Employee,
+e => e.UsedDays);
